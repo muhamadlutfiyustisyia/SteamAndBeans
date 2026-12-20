@@ -92,9 +92,17 @@ function EditModal({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
         <h3 className="text-lg font-semibold">Ubah {tx.receipt_no}</h3>
         <input className="field" type="date" value={form.transacted_on} onChange={(e) => setForm({ ...form, transacted_on: e.target.value })} />
         <input className="field" value={form.plate} onChange={(e) => setForm({ ...form, plate: e.target.value })} />
-        <select className="field" value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })}>
-          {data.products.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        {(tx.items?.length ?? 0) > 1 ? (
+          <div className="rounded-2xl bg-[#f4efe6] p-3 text-sm">
+            {(tx.items ?? []).map((item) => (
+              <p key={item.id}>{item.qty}x {item.product_name}</p>
+            ))}
+          </div>
+        ) : (
+          <select className="field" value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })}>
+            {data.products.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        )}
         <select className="field" value={form.worker1_id} onChange={(e) => setForm({ ...form, worker1_id: e.target.value })}>
           <option value="">Pekerja 1</option>
           {data.employees.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}

@@ -57,8 +57,23 @@ export function buildSeedData(): AppData {
       work_status: workStatus(worker1?.name, worker2?.name),
       notes: item.notes,
       created_at: `${item.date}T08:00:00.000Z`,
+      items: [
+        {
+          id: uid(),
+          transaction_id: '',
+          product_id: product.id,
+          product_name: product.name,
+          category_name: item.category,
+          qty: 1,
+          unit_price: item.amount,
+          amount: item.amount,
+        },
+      ],
     }
   })
+  for (const tx of transactions) {
+    tx.items = (tx.items ?? []).map((line) => ({ ...line, transaction_id: tx.id }))
+  }
 
   const expenses: Expense[] = data.expenses.map((item) => {
     const category = expenseCategoryByName[item.category]

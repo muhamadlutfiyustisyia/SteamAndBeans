@@ -1,4 +1,4 @@
-const CACHE = 'sab-kasir-v1'
+const CACHE = 'sab-kasir-v2'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -25,10 +25,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+    fetch(request).then((response) => {
       const copy = response.clone()
       caches.open(CACHE).then((cache) => cache.put(request, copy))
       return response
-    })),
+    }).catch(() => caches.match(request)),
   )
 })

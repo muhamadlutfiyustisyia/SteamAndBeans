@@ -1,4 +1,5 @@
 import type { ShopSettings, Transaction } from '../types'
+import { fallbackItems } from './cart'
 import { formatDate, rupiah } from './format'
 
 export function receiptText(tx: Transaction, settings: ShopSettings) {
@@ -14,7 +15,7 @@ export function receiptText(tx: Transaction, settings: ShopSettings) {
     pair('Tanggal', formatReceiptTime(tx), width),
     pair('Plat', tx.plate || '-', width),
     thin,
-    pair('Layanan', tx.product_name, width),
+    ...fallbackItems(tx).map((item) => pair(`${item.qty}x ${item.product_name}`, rupiah(item.amount), width)),
     pair('Kategori', tx.category_name, width),
     pair('Pekerja', workers, width),
     pair('Status', tx.work_status, width),
@@ -84,7 +85,12 @@ export function receiptHtml(tx: Transaction, settings: ShopSettings) {
     <div class="row"><span>Plat</span><span>${escapeHtml(tx.plate || '-')}</span></div>
     <hr class="rule" />
     <div class="service">
-      <strong>${escapeHtml(tx.product_name)}</strong>
+      ${fallbackItems(tx)
+        .map(
+          (item) =>
+            `<div class="row"><span>${escapeHtml(`${item.qty}x ${item.product_name}`)}</span><span>${escapeHtml(rupiah(item.amount))}</span></div>`,
+        )
+        .join('')}
       <div>${escapeHtml(tx.category_name)} · ${escapeHtml(tx.work_status)}</div>
     </div>
     <div class="row"><span>Pekerja</span><span>${escapeHtml(workers)}</span></div>
@@ -119,7 +125,9 @@ export function escPosBytes(tx: Transaction, settings: ShopSettings, openDrawer:
   chunks.push(...encoder.encode(`${pair('Plat', tx.plate || '-', width)}\n`))
   chunks.push(...encoder.encode(`${'-'.repeat(width)}\n`))
   chunks.push(0x1b, 0x45, 0x01)
-  chunks.push(...encoder.encode(`${pair('Layanan', tx.product_name, width)}\n`))
+  for (const item of fallbackItems(tx)) {
+    chunks.push(...encoder.encode(`${pair(`${item.qty}x ${item.product_name}`, rupiah(item.amount), width)}\n`))
+  }
   chunks.push(0x1b, 0x45, 0x00)
   chunks.push(...encoder.encode(`${pair('Kategori', tx.category_name, width)}\n`))
   chunks.push(...encoder.encode(`${pair('Pekerja', workers, width)}\n`))

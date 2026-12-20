@@ -46,6 +46,17 @@ export type ExpenseCategory = {
   unit: BusinessUnit
 }
 
+export type TransactionItem = {
+  id: string
+  transaction_id: string
+  product_id: string | null
+  product_name: string
+  category_name: string
+  qty: number
+  unit_price: number
+  amount: number
+}
+
 export type Transaction = {
   id: string
   receipt_no: string
@@ -63,6 +74,7 @@ export type Transaction = {
   work_status: WorkStatus
   notes: string
   created_at: string
+  items?: TransactionItem[]
 }
 
 export type Expense = {
@@ -97,10 +109,16 @@ export type AppData = {
   settings: ShopSettings
 }
 
+export type TransactionLineInput = {
+  product_id: string
+  qty: number
+}
+
 export type TransactionInput = {
   transacted_on: string
   plate: string
   product_id: string
+  items?: TransactionLineInput[]
   payment_method: PaymentMethod
   worker1_id: string | null
   worker2_id: string | null

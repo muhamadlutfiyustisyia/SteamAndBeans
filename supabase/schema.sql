@@ -65,6 +65,18 @@ create table if not exists public.transactions (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.transaction_items (
+  id uuid primary key default gen_random_uuid(),
+  transaction_id uuid not null references public.transactions(id) on delete cascade,
+  product_id uuid references public.products(id) on delete set null,
+  product_name text not null,
+  category_name text not null,
+  qty integer not null default 1 check (qty > 0),
+  unit_price integer not null check (unit_price >= 0),
+  amount integer not null check (amount >= 0),
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.expenses (
   id uuid primary key default gen_random_uuid(),
   spent_on date not null,
@@ -97,6 +109,8 @@ create index if not exists transactions_date_idx on public.transactions (transac
 create index if not exists transactions_product_id_idx on public.transactions (product_id);
 create index if not exists transactions_worker1_id_idx on public.transactions (worker1_id);
 create index if not exists transactions_worker2_id_idx on public.transactions (worker2_id);
+create index if not exists transaction_items_transaction_id_idx on public.transaction_items (transaction_id);
+create index if not exists transaction_items_product_id_idx on public.transaction_items (product_id);
 create index if not exists expenses_date_idx on public.expenses (spent_on desc);
 create index if not exists expenses_category_id_idx on public.expenses (expense_category_id);
 create index if not exists expenses_employee_id_idx on public.expenses (employee_id);
@@ -144,6 +158,7 @@ alter table public.products enable row level security;
 alter table public.employees enable row level security;
 alter table public.expense_categories enable row level security;
 alter table public.transactions enable row level security;
+alter table public.transaction_items enable row level security;
 alter table public.expenses enable row level security;
 alter table public.shop_settings enable row level security;
 
@@ -157,6 +172,7 @@ drop policy if exists "staff_all_products" on public.products;
 drop policy if exists "staff_all_employees" on public.employees;
 drop policy if exists "staff_all_expense_categories" on public.expense_categories;
 drop policy if exists "staff_all_transactions" on public.transactions;
+drop policy if exists "staff_all_transaction_items" on public.transaction_items;
 drop policy if exists "staff_all_expenses" on public.expenses;
 drop policy if exists "staff_all_shop_settings" on public.shop_settings;
 
@@ -180,6 +196,10 @@ create policy "staff_all_transactions" on public.transactions
   for all to authenticated
   using ((select private.is_staff()))
   with check ((select private.is_staff()));
+create policy "staff_all_transaction_items" on public.transaction_items
+  for all to authenticated
+  using ((select private.is_staff()))
+  with check ((select private.is_staff()));
 create policy "staff_all_expenses" on public.expenses
   for all to authenticated
   using ((select private.is_staff()))
@@ -195,6 +215,7 @@ revoke all on table public.products from anon, authenticated;
 revoke all on table public.employees from anon, authenticated;
 revoke all on table public.expense_categories from anon, authenticated;
 revoke all on table public.transactions from anon, authenticated;
+revoke all on table public.transaction_items from anon, authenticated;
 revoke all on table public.expenses from anon, authenticated;
 revoke all on table public.shop_settings from anon, authenticated;
 
@@ -204,6 +225,7 @@ grant select, insert, update, delete on table public.products to authenticated;
 grant select, insert, update, delete on table public.employees to authenticated;
 grant select, insert, update, delete on table public.expense_categories to authenticated;
 grant select, insert, update, delete on table public.transactions to authenticated;
+grant select, insert, update, delete on table public.transaction_items to authenticated;
 grant select, insert, update, delete on table public.expenses to authenticated;
 grant select, insert, update, delete on table public.shop_settings to authenticated;
 

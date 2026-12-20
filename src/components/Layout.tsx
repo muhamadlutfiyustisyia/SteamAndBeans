@@ -77,7 +77,7 @@ export function Layout() {
             <button className="btn btn-ghost" onClick={() => void logout()}>Keluar</button>
           ) : null}
         </header>
-        <main className="px-4 py-4 pb-24 lg:px-6 lg:pb-6">
+        <main className="px-4 py-4 pb-28 lg:px-6 lg:pb-6">
           <Outlet />
         </main>
       </div>

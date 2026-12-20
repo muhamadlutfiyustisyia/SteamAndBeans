@@ -3,7 +3,8 @@ import { Pagination, paginate } from '../components/Pagination'
 import { useApp } from '../context/AppContext'
 import { monthStart, rupiah, todayISO } from '../lib/format'
 import { buildPayroll } from '../lib/payroll'
-import { isCafeCategory, isSteamCategory } from '../lib/units'
+import { fallbackItems, unitAmount } from '../lib/cart'
+import { isSteamCategory } from '../lib/units'
 
 export function LaporanPage() {
   const { data } = useApp()
@@ -21,8 +22,6 @@ export function LaporanPage() {
     [data.expenses, from, to],
   )
 
-  const steamTx = transactions.filter((item) => isSteamCategory(item.category_name))
-  const cafeTx = transactions.filter((item) => isCafeCategory(item.category_name))
   const steamExp = expenses.filter((item) => item.unit !== 'cafe')
   const cafeExp = expenses.filter((item) => item.unit === 'cafe')
 
@@ -38,9 +37,9 @@ export function LaporanPage() {
         <input className="field" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {tab === 'steam' ? (
-        <SteamReport data={data} transactions={steamTx} expenses={steamExp} page={page} onPage={setPage} />
+        <SteamReport data={data} transactions={transactions} expenses={steamExp} page={page} onPage={setPage} />
       ) : (
-        <CafeReport products={data.products} transactions={cafeTx} expenses={cafeExp} page={page} onPage={setPage} />
+        <CafeReport products={data.products} transactions={transactions} expenses={cafeExp} page={page} onPage={setPage} />
       )}
     </div>
   )
@@ -59,8 +58,8 @@ function SteamReport({
   page: number
   onPage: (page: number) => void
 }) {
-  const cashIn = transactions.filter((item) => item.payment_method === 'Cash').reduce((s, i) => s + i.amount, 0)
-  const qrisIn = transactions.filter((item) => item.payment_method === 'QRIS').reduce((s, i) => s + i.amount, 0)
+  const cashIn = transactions.filter((item) => item.payment_method === 'Cash').reduce((s, i) => s + unitAmount(i, 'steam'), 0)
+  const qrisIn = transactions.filter((item) => item.payment_method === 'QRIS').reduce((s, i) => s + unitAmount(i, 'steam'), 0)
   const daily = expenses.filter((item) => item.kind === 'uang_harian').reduce((s, i) => s + i.amount, 0)
   const operasional = expenses.filter((item) => item.kind === 'operasional').reduce((s, i) => s + i.amount, 0)
   const lain = expenses.filter((item) => item.kind === 'lain').reduce((s, i) => s + i.amount, 0)
@@ -129,8 +128,8 @@ function CafeReport({
   page: number
   onPage: (page: number) => void
 }) {
-  const cashIn = transactions.filter((item) => item.payment_method === 'Cash').reduce((s, i) => s + i.amount, 0)
-  const qrisIn = transactions.filter((item) => item.payment_method === 'QRIS').reduce((s, i) => s + i.amount, 0)
+  const cashIn = transactions.filter((item) => item.payment_method === 'Cash').reduce((s, i) => s + unitAmount(i, 'cafe'), 0)
+  const qrisIn = transactions.filter((item) => item.payment_method === 'QRIS').reduce((s, i) => s + unitAmount(i, 'cafe'), 0)
   const keluar = expenses.reduce((s, i) => s + i.amount, 0)
   const kotor = cashIn + qrisIn
   const cafeProducts = products.filter((item) => !['Mobil Kecil', 'Mobil Sedang', 'Mobil Besar', 'Mobil Jumbo', 'Motor Kecil', 'Motor Besar'].includes(item.name))
@@ -193,13 +192,21 @@ function ProductTable({
         <thead><tr><th>Menu</th><th>Unit</th><th>Cash</th><th>QRIS</th><th>Total</th></tr></thead>
         <tbody>
           {paginate(products, page).map((product) => {
-            const rows = transactions.filter((item) => item.product_name === product.name)
-            const cash = rows.filter((item) => item.payment_method === 'Cash').reduce((s, i) => s + i.amount, 0)
-            const qris = rows.filter((item) => item.payment_method === 'QRIS').reduce((s, i) => s + i.amount, 0)
+            let unit = 0
+            let cash = 0
+            let qris = 0
+            for (const tx of transactions) {
+              for (const line of fallbackItems(tx)) {
+                if (line.product_id !== product.id && line.product_name !== product.name) continue
+                unit += line.qty
+                if (tx.payment_method === 'Cash') cash += line.amount
+                else qris += line.amount
+              }
+            }
             return (
               <tr key={product.id}>
                 <td>{product.name}</td>
-                <td>{rows.length}</td>
+                <td>{unit}</td>
                 <td>{rupiah(cash)}</td>
                 <td>{rupiah(qris)}</td>
                 <td>{rupiah(cash + qris)}</td>

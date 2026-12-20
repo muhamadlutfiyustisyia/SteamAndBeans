@@ -11,8 +11,11 @@ import type {
   StaffUser,
   Transaction,
   TransactionInput,
+  TransactionItem,
 } from '../types'
+import { summarizeCategories, summarizeItems, withItems } from './cart'
 import { uid, workStatus } from './format'
+import { isSteamCategory } from './units'
 import { buildSeedData } from './seedData'
 import { supabase, supabaseEnabled } from './supabase'
 
@@ -25,7 +28,11 @@ function readLocal(): AppData {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded))
     return seeded
   }
-  return JSON.parse(raw) as AppData
+  const data = JSON.parse(raw) as AppData
+  return {
+    ...data,
+    transactions: (data.transactions ?? []).map((item) => withItems(item)),
+  }
 }
 
 function writeLocal(data: AppData) {
@@ -107,13 +114,14 @@ export async function deleteStaffUser(userId: string) {
 export async function loadData(): Promise<AppData> {
   if (!supabaseEnabled) return readLocal()
   const client = requireClient()
-  const [categories, products, employees, expenseCategories, transactions, expenses, settings] =
+  const [categories, products, employees, expenseCategories, transactions, transactionItems, expenses, settings] =
     await Promise.all([
       client.from('categories').select('*').order('name'),
       client.from('products').select('*').order('sort_order'),
       client.from('employees').select('*').order('name'),
       client.from('expense_categories').select('*').order('name'),
       client.from('transactions').select('*').order('transacted_on', { ascending: false }).order('created_at', { ascending: false }),
+      client.from('transaction_items').select('*'),
       client.from('expenses').select('*').order('spent_on', { ascending: false }),
       client.from('shop_settings').select('*').eq('id', 1).maybeSingle(),
     ])
@@ -124,9 +132,17 @@ export async function loadData(): Promise<AppData> {
     employees.error ||
     expenseCategories.error ||
     transactions.error ||
+    transactionItems.error ||
     expenses.error ||
     settings.error
   if (error) throw error
+
+  const itemsByTx = new Map<string, TransactionItem[]>()
+  for (const item of (transactionItems.data ?? []) as TransactionItem[]) {
+    const list = itemsByTx.get(item.transaction_id) ?? []
+    list.push(item)
+    itemsByTx.set(item.transaction_id, list)
+  }
 
   return {
     categories: (categories.data ?? []) as Category[],
@@ -140,7 +156,7 @@ export async function loadData(): Promise<AppData> {
       ...item,
       unit: item.unit ?? 'steam',
     })),
-    transactions: (transactions.data ?? []) as Transaction[],
+    transactions: ((transactions.data ?? []) as Transaction[]).map((item) => withItems(item, itemsByTx.get(item.id))),
     expenses: ((expenses.data ?? []) as Expense[]).map((item) => ({
       ...item,
       unit: item.unit ?? 'steam',
@@ -167,7 +183,9 @@ export async function importSeedIfEmpty() {
   await client.from('products').insert(seeded.products)
   await client.from('employees').insert(seeded.employees)
   await client.from('expense_categories').insert(seeded.expenseCategories)
-  await client.from('transactions').insert(seeded.transactions)
+  await client.from('transactions').insert(seeded.transactions.map(({ items, ...row }) => row))
+  const seedItems = seeded.transactions.flatMap((tx) => tx.items ?? [])
+  if (seedItems.length) await client.from('transaction_items').insert(seedItems)
   await client.from('expenses').insert(seeded.expenses)
   await client.from('shop_settings').upsert({ id: 1, ...seeded.settings })
   return loadData()
@@ -290,21 +308,54 @@ export async function saveExpenseCategory(input: Omit<ExpenseCategory, 'id'> & {
   if (error) throw error
 }
 
+function buildLines(input: TransactionInput, current: AppData) {
+  const requested = input.items?.length ? input.items : [{ product_id: input.product_id, qty: 1 }]
+  if (!requested.length) throw new Error('Pilih minimal satu menu.')
+  const lines = requested.map((line) => {
+    const product = current.products.find((item) => item.id === line.product_id)
+    if (!product) throw new Error('Produk tidak ditemukan.')
+    const category = current.categories.find((item) => item.id === product.category_id)
+    const qty = Math.max(1, Math.floor(line.qty || 1))
+    return {
+      product,
+      categoryName: category?.name ?? '',
+      qty,
+      unit_price: product.price,
+      amount: product.price * qty,
+    }
+  })
+  const steamLines = lines.filter((line) => isSteamCategory(line.categoryName))
+  if (steamLines.length > 1 || steamLines.some((line) => line.qty !== 1)) {
+    throw new Error('Steam mobil atau motor hanya bisa 1 layanan per transaksi.')
+  }
+  return lines
+}
+
 export async function createTransaction(input: TransactionInput, current: AppData) {
-  const product = current.products.find((item) => item.id === input.product_id)
-  if (!product) throw new Error('Produk tidak ditemukan.')
-  const category = current.categories.find((item) => item.id === product.category_id)
-  const worker1 = current.employees.find((item) => item.id === input.worker1_id) ?? null
-  const worker2 = current.employees.find((item) => item.id === input.worker2_id) ?? null
-  const row: Transaction = {
+  const lines = buildLines(input, current)
+  const hasSteam = lines.some((line) => isSteamCategory(line.categoryName))
+  const worker1 = hasSteam ? current.employees.find((item) => item.id === input.worker1_id) ?? null : null
+  const worker2 = hasSteam ? current.employees.find((item) => item.id === input.worker2_id) ?? null : null
+  const txId = uid()
+  const items: TransactionItem[] = lines.map((line) => ({
     id: uid(),
+    transaction_id: txId,
+    product_id: line.product.id,
+    product_name: line.product.name,
+    category_name: line.categoryName,
+    qty: line.qty,
+    unit_price: line.unit_price,
+    amount: line.amount,
+  }))
+  const row: Transaction = {
+    id: txId,
     receipt_no: nextReceipt(current.transactions, input.transacted_on),
     transacted_on: input.transacted_on,
     plate: input.plate.trim(),
-    product_id: product.id,
-    product_name: product.name,
-    category_name: category?.name ?? '',
-    amount: product.price,
+    product_id: items[0]?.product_id ?? null,
+    product_name: summarizeItems(items),
+    category_name: summarizeCategories(items),
+    amount: items.reduce((sum, item) => sum + item.amount, 0),
     payment_method: input.payment_method,
     worker1_id: worker1?.id ?? null,
     worker2_id: worker2?.id ?? null,
@@ -313,6 +364,7 @@ export async function createTransaction(input: TransactionInput, current: AppDat
     work_status: workStatus(worker1?.name, worker2?.name),
     notes: input.notes.trim() || 'Lunas',
     created_at: new Date().toISOString(),
+    items,
   }
   if (!supabaseEnabled) {
     const data = readLocal()
@@ -320,9 +372,16 @@ export async function createTransaction(input: TransactionInput, current: AppDat
     writeLocal(data)
     return row
   }
-  const { data, error } = await requireClient().from('transactions').insert(row).select('*').single()
+  const client = requireClient()
+  const { items: _items, ...header } = row
+  const { data, error } = await client.from('transactions').insert(header).select('*').single()
   if (error) throw error
-  return data as Transaction
+  const inserted = await client.from('transaction_items').insert(items)
+  if (inserted.error) {
+    await client.from('transactions').delete().eq('id', txId)
+    throw inserted.error
+  }
+  return withItems(data as Transaction, items)
 }
 
 export async function updateTransaction(id: string, input: TransactionInput, current: AppData) {
@@ -333,13 +392,34 @@ export async function updateTransaction(id: string, input: TransactionInput, cur
   const category = current.categories.find((item) => item.id === product.category_id)
   const worker1 = current.employees.find((item) => item.id === input.worker1_id) ?? null
   const worker2 = current.employees.find((item) => item.id === input.worker2_id) ?? null
+  const existingItems = existing.items ?? []
+  const keepMultiItems = existingItems.length > 1 && !input.items?.length
+  const lines = keepMultiItems
+    ? existingItems.map((item) => ({
+        product_id: item.product_id,
+        product_name: item.product_name,
+        category_name: item.category_name,
+        qty: item.qty,
+        unit_price: item.unit_price,
+        amount: item.amount,
+      }))
+    : [
+        {
+          product_id: product.id,
+          product_name: product.name,
+          category_name: category?.name ?? '',
+          qty: 1,
+          unit_price: product.price,
+          amount: product.price,
+        },
+      ]
   const patch = {
     transacted_on: input.transacted_on,
     plate: input.plate.trim(),
-    product_id: product.id,
-    product_name: product.name,
-    category_name: category?.name ?? '',
-    amount: product.price,
+    product_id: lines[0]?.product_id ?? product.id,
+    product_name: summarizeItems(lines),
+    category_name: summarizeCategories(lines),
+    amount: lines.reduce((sum, item) => sum + item.amount, 0),
     payment_method: input.payment_method,
     worker1_id: worker1?.id ?? null,
     worker2_id: worker2?.id ?? null,
@@ -348,14 +428,30 @@ export async function updateTransaction(id: string, input: TransactionInput, cur
     work_status: workStatus(worker1?.name, worker2?.name),
     notes: input.notes.trim(),
   }
+  const nextItems: TransactionItem[] = lines.map((item, index) => ({
+    id: existingItems[index]?.id ?? uid(),
+    transaction_id: id,
+    product_id: item.product_id,
+    product_name: item.product_name,
+    category_name: item.category_name,
+    qty: item.qty,
+    unit_price: item.unit_price,
+    amount: item.amount,
+  }))
   if (!supabaseEnabled) {
     const data = readLocal()
-    data.transactions = data.transactions.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    data.transactions = data.transactions.map((item) => (item.id === id ? { ...item, ...patch, items: nextItems } : item))
     writeLocal(data)
     return
   }
-  const { error } = await requireClient().from('transactions').update(patch).eq('id', id)
+  const client = requireClient()
+  const { error } = await client.from('transactions').update(patch).eq('id', id)
   if (error) throw error
+  if (!keepMultiItems) {
+    await client.from('transaction_items').delete().eq('transaction_id', id)
+    const inserted = await client.from('transaction_items').insert(nextItems)
+    if (inserted.error) throw inserted.error
+  }
 }
 
 export async function deleteTransaction(id: string) {

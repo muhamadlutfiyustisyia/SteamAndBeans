@@ -1,4 +1,5 @@
 import type { Employee, Expense, Transaction } from '../types'
+import { fallbackItems, unitAmount } from './cart'
 
 export type PayrollRow = {
   employee: Employee
@@ -13,8 +14,9 @@ export type PayrollRow = {
 export function omzetShare(tx: Transaction, employeeName: string) {
   const names = [tx.worker1_name, tx.worker2_name].filter(Boolean)
   if (!names.includes(employeeName)) return 0
-  if (tx.work_status === 'Berdua') return tx.amount / 2
-  return tx.amount
+  const steamAmount = unitAmount(tx, 'steam')
+  if (tx.work_status === 'Berdua') return steamAmount / 2
+  return steamAmount
 }
 
 export function buildPayroll(
@@ -22,10 +24,15 @@ export function buildPayroll(
   transactions: Transaction[],
   expenses: Expense[],
 ): PayrollRow[] {
-  const mobilOmzet = transactions
-    .filter((tx) => tx.category_name === 'Mobil')
-    .reduce((sum, tx) => sum + tx.amount, 0)
-  const allOmzet = transactions.reduce((sum, tx) => sum + tx.amount, 0)
+  const mobilOmzet = transactions.reduce(
+    (sum, tx) =>
+      sum +
+      fallbackItems(tx)
+        .filter((item) => item.category_name === 'Mobil')
+        .reduce((itemSum, item) => itemSum + item.amount, 0),
+    0,
+  )
+  const allOmzet = transactions.reduce((sum, tx) => sum + unitAmount(tx, 'steam'), 0)
 
   return employees.map((employee) => {
     const dailyRows = expenses.filter(

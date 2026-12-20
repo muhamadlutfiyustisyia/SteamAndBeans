@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Pagination, paginate } from '../components/Pagination'
 import { monthStart, rupiah, todayISO } from '../lib/format'
-import { isSteamCategory } from '../lib/units'
+import { hasSteamItems } from '../lib/cart'
 import { buildPayroll } from '../lib/payroll'
 
 export function GajiPage() {
@@ -12,7 +12,7 @@ export function GajiPage() {
   const [page, setPage] = useState(1)
 
   const transactions = useMemo(
-    () => data.transactions.filter((item) => item.transacted_on >= from && item.transacted_on <= to && isSteamCategory(item.category_name)),
+    () => data.transactions.filter((item) => item.transacted_on >= from && item.transacted_on <= to && hasSteamItems(item)),
     [data.transactions, from, to],
   )
   const expenses = useMemo(
