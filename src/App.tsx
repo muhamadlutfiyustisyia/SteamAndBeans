@@ -27,6 +27,17 @@ export default function App() {
     return <div className="grid min-h-dvh place-items-center">Memuat data kasir...</div>
   }
 
+  if (import.meta.env.PROD && !supabaseMode) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-[#1a120e] p-6 text-[#f7efe4]">
+        <div className="max-w-md space-y-3">
+          <h1 className="text-2xl font-semibold">Supabase belum terhubung</h1>
+          <p>Isi environment variable `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di Vercel, lalu deploy ulang.</p>
+        </div>
+      </div>
+    )
+  }
+
   if (supabaseMode && !authed) return <LoginPage />
 
   return (

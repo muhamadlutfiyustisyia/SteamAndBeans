@@ -60,7 +60,7 @@ export function Layout() {
         <div className="border-t border-white/10 p-4 text-xs text-white/70">
           {supabaseMode ? 'Terhubung Supabase' : 'Mode lokal — data Excel sudah diimpor'}
           {supabaseMode ? (
-            <button className="mt-2 block text-[#d7c4a3]" onClick={() => void logout()}>
+            <button className="mt-3 w-full rounded-xl bg-white/10 px-3 py-2 text-left text-sm text-[#d7c4a3]" onClick={() => void logout()}>
               Keluar
             </button>
           ) : null}
@@ -68,9 +68,14 @@ export function Layout() {
       </aside>
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-10 border-b border-[#e4d8c4] bg-[#f4efe6]/90 px-4 py-3 backdrop-blur lg:hidden">
-          <p className="text-xs uppercase tracking-[0.2em] text-[#8a6a3d]">Kasir POS</p>
-          <h1 className="text-lg font-semibold">{data.settings.shop_name}</h1>
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#e4d8c4] bg-[#f4efe6]/90 px-4 py-3 backdrop-blur lg:hidden">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-[#8a6a3d]">Kasir POS</p>
+            <h1 className="text-lg font-semibold">{data.settings.shop_name}</h1>
+          </div>
+          {supabaseMode ? (
+            <button className="btn btn-ghost" onClick={() => void logout()}>Keluar</button>
+          ) : null}
         </header>
         <main className="px-4 py-4 pb-24 lg:px-6 lg:pb-6">
           <Outlet />
