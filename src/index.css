@@ -48,6 +48,27 @@ button, input, select, textarea {
   background: white;
 }
 
+.category-scroll {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #d7c4a3 transparent;
+}
+
+.category-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.category-scroll::-webkit-scrollbar-thumb {
+  background: #d7c4a3;
+  border-radius: 999px;
+}
+
 .table-wrap {
   overflow: auto;
 }

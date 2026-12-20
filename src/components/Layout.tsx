@@ -33,7 +33,7 @@ export function Layout() {
   const links = isOwner ? ownerLinks : kasirLinks
 
   return (
-    <div className="min-h-dvh bg-[#f4efe6] text-[#1c2b2b]">
+    <div className="min-h-dvh overflow-x-hidden bg-[#f4efe6] text-[#1c2b2b]">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-[#0f3d3e] text-white lg:flex">
         <div className="border-b border-white/10 px-5 py-5">
           <p className="text-xs uppercase tracking-[0.2em] text-[#d7c4a3]">Coffee & Steam</p>
@@ -77,7 +77,7 @@ export function Layout() {
             <button className="btn btn-ghost" onClick={() => void logout()}>Keluar</button>
           ) : null}
         </header>
-        <main className="px-4 py-4 pb-28 lg:px-6 lg:pb-6">
+        <main className="min-w-0 px-4 py-4 pb-28 lg:px-6 lg:pb-6">
           <Outlet />
         </main>
       </div>

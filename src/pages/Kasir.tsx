@@ -126,8 +126,8 @@ export function KasirPage() {
   )
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
-      <section className="space-y-4 pb-52 xl:pb-0">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]">
+      <section className="min-w-0 space-y-4 pb-44 lg:pb-0">
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="text-2xl font-semibold">Kasir</h2>
@@ -139,13 +139,13 @@ export function KasirPage() {
           </div>
         </div>
 
-        <div className="sticky top-[4.25rem] z-10 flex gap-2 overflow-x-auto bg-[#f4efe6] py-1 xl:top-0">
+        <div className="category-scroll sticky top-[4.25rem] z-10 bg-[#f4efe6] py-1 lg:top-0">
           {['Semua', ...grouped.map((group) => group.category.name)].map((name) => (
             <button
               key={name}
               onClick={() => setActiveCategory(name)}
               className={`shrink-0 rounded-full px-3 py-2 text-sm font-semibold ${
-                activeCategory === name ? 'bg-[#0f3d3e] text-white' : 'bg-white text-[#0f3d3e] border border-[#e4d8c4]'
+                activeCategory === name ? 'bg-[#0f3d3e] text-white' : 'border border-[#e4d8c4] bg-white text-[#0f3d3e]'
               }`}
             >
               {name}
@@ -208,9 +208,9 @@ export function KasirPage() {
         ))}
       </section>
 
-      <section className="card hidden h-fit space-y-3 xl:sticky xl:top-4 xl:block">{checkoutPanel(true)}</section>
+      <section className="card hidden h-fit space-y-3 lg:sticky lg:top-4 lg:block">{checkoutPanel(true)}</section>
 
-      <div className="fixed inset-x-0 bottom-[4.35rem] z-30 border-t border-[#e4d8c4] bg-white/95 p-2 shadow-[0_-8px_24px_rgba(15,61,62,0.08)] backdrop-blur xl:hidden">
+      <div className="fixed inset-x-0 bottom-[4.35rem] z-30 border-t border-[#e4d8c4] bg-white/95 p-2 shadow-[0_-8px_24px_rgba(15,61,62,0.08)] backdrop-blur lg:hidden">
         <div className="mb-2 flex w-full items-center justify-between gap-2 text-left">
           <p className="min-w-0 truncate text-sm font-semibold">
             {lines.length
@@ -349,7 +349,7 @@ function CheckoutPanel({
           </label>
         </>
       ) : null}
-      <div className="hidden grid-cols-2 gap-2 xl:grid">
+      <div className="hidden grid-cols-2 gap-2 lg:grid">
         {(['Cash', 'QRIS'] as PaymentMethod[]).map((method) => (
           <button
             key={method}
@@ -364,7 +364,7 @@ function CheckoutPanel({
         <p className="text-sm text-slate-500">{lines.length ? `${lines.reduce((sum, line) => sum + line.qty, 0)} item` : 'Belum pilih layanan'}</p>
         <p className="text-2xl font-semibold">{rupiah(total)}</p>
       </div>
-      <button className="btn btn-primary hidden w-full py-4 text-lg xl:block" disabled={busy || !lines.length} onClick={onCheckout}>
+      <button className="btn btn-primary hidden w-full py-4 text-lg lg:block" disabled={busy || !lines.length} onClick={onCheckout}>
         {busy ? 'Menyimpan...' : 'Bayar & Cetak Struk'}
       </button>
       {message ? <p className="text-sm text-[#0f3d3e]">{message}</p> : null}
